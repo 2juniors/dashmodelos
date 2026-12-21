@@ -233,7 +233,8 @@ textarea { min-height:140px; resize:vertical; }
       <div>
         <label class="campo">Nome<input id="fNome" maxlength="80" required autocomplete="off"></label>
         <label class="campo">Descrição<textarea id="fDesc" maxlength="2000" placeholder="Estilo, história, personalidade, público…"></textarea></label>
-        <p class="muted" id="fHora" style="margin:0">A data e a hora entram sozinhas.</p>
+        <div class="filtros" style="margin:0"><label>Data da criação<input type="date" id="fData" required></label><label>Hora<input type="time" id="fHoraC" required></label></div>
+        <p class="muted" style="margin:8px 0 0">Já vem com a data e a hora de agora. Mude se ela foi criada em outro dia.</p>
         <p class="msg err" id="mForm" role="alert"></p>
       </div>
     </div>
@@ -266,7 +267,7 @@ const plural = (n, s='modelo') => n + ' ' + s + (n === 1 ? '' : 's');
 function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 
 let db, eu = null, admin = false, dados = [], vendas = [], aba = 'producao', limite = PAGINA, versao = '';
-let perfil = null, editando = null, novaFoto = null, urlPrev = null;
+let dataInicial = '', perfil = null, editando = null, novaFoto = null, urlPrev = null;
 // Cada aba lembra o próprio período
 const periodos = {producao:{p:'30'}, modelos:{p:'tudo'}, vendas:{p:'30'}};
 
@@ -305,10 +306,11 @@ async function buscar(consulta) {
 async function atualizar() {
   try {
     if (!DEMO) [dados, vendas] = await Promise.all([
-      buscar(() => db.from('modelos').select('id,nome,descricao,foto,criado_em,criado_por').order('criado_em', {ascending:false}).order('id', {ascending:false})),
+      buscar(() => db.from('modelos').select('id,nome,descricao,foto,criado_em,registrado_em,criado_por').order('criado_em', {ascending:false}).order('id', {ascending:false})),
       admin ? buscar(() => db.from('resultados').select('modelo_id,dia,investido,vendas,faturado').order('dia').order('modelo_id')) : [],
     ]);
     for (const m of dados) m.dia = diaDe(new Date(m.criado_em));
+    dados.sort((a, b) => new Date(b.criado_em) - new Date(a.criado_em));
     $('mGeral').hidden = true;
     const v = JSON.stringify([hojeE(), dados, vendas]);
     if (v !== versao) { versao = v; desenhar(); }
@@ -523,6 +525,9 @@ function abrirPerfil(id) {
   const m = perfil = dados.find(x => x.id === id); if (!m) return;
   $('pFoto').replaceChildren(foto(m)); carregarFotos($('pFoto'));
   $('pNome').textContent = m.nome; $('pData').textContent = 'Criada em ' + quando(m);
+  // O dono vê quando a data foi informada à mão
+  const reg = m.registrado_em && diaDe(new Date(m.registrado_em));
+  if (admin && reg && reg !== m.dia) $('pData').textContent += ` (cadastrada no dash em ${completo(reg)})`;
   $('pDesc').textContent = m.descricao || 'Sem descrição ainda.';
   $('mPerfil').textContent = ''; $('pNum').hidden = !admin;
   if (admin) {
@@ -535,7 +540,10 @@ function abrirPerfil(id) {
 function abrirForm(m) {
   editando = m; novaFoto = null;
   $('fModelo').reset(); $('mForm').textContent = '';
-  $('fTit').textContent = m ? 'Editar modelo' : 'Nova modelo'; $('fHora').hidden = !!m;
+  $('fTit').textContent = m ? 'Editar modelo' : 'Nova modelo';
+  const quandoFoi = m ? new Date(m.criado_em) : new Date();
+  $('fData').max = hojeE(); $('fData').value = diaDe(quandoFoi); $('fHoraC').value = fHora.format(quandoFoi);
+  dataInicial = $('fData').value + $('fHoraC').value;
   $('fNome').value = m?.nome || ''; $('fDesc').value = m?.descricao || '';
   $('fPrev').replaceChildren(foto(m || {nome:'+'})); carregarFotos($('fPrev'));
   $('dForm').showModal(); $('fNome').focus();
@@ -561,13 +569,18 @@ $('fModelo').onsubmit = async e => {
   e.preventDefault();
   const nome = $('fNome').value.trim(), descricao = $('fDesc').value.trim(), m = editando;
   if (!nome) { $('mForm').textContent = 'Digite o nome.'; return; }
+  // Só manda a data se ela foi mudada; sem mudança, o banco usa a hora exata
+  const mudouData = $('fData').value + $('fHoraC').value !== dataInicial;
+  const criada = new Date(`${$('fData').value}T${$('fHoraC').value.slice(0,5)}:00-03:00`);
+  if (mudouData && !(criada <= new Date())) { $('mForm').textContent = 'A data da criação não pode ser no futuro.'; return; }
   $('fSalvar').disabled = true; $('mForm').textContent = '';
   let enviada = null;
   try {
     const campos = {nome, descricao};
+    if (mudouData) campos.criado_em = criada.toISOString();
     if (DEMO) {
       if (novaFoto) campos.foto = URL.createObjectURL(novaFoto);
-      if (m) Object.assign(m, campos); else dados.unshift({id: Date.now(), foto: null, ...campos, criado_em: new Date().toISOString(), criado_por: null});
+      if (m) Object.assign(m, campos); else dados.unshift({id: Date.now(), foto: null, criado_em: new Date().toISOString(), registrado_em: new Date().toISOString(), criado_por: null, ...campos});
     } else {
       if (novaFoto) {
         const caminho = crypto.randomUUID() + '.jpg';
