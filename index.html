@@ -105,8 +105,10 @@ svg text.val { fill:var(--ink); font-weight:600; }
 .chips input { min-height:0; width:16px; height:16px; margin:0; accent-color:var(--button); }
 .pills { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
 .pills span { background:var(--track); border-radius:999px; padding:1px 9px; font-size:12px; }
+.pills .cat { background:var(--button); color:#fff; font-weight:500; }
+tfoot td { font-weight:600; }
 fieldset { border:0; padding:0; margin:0 0 14px; min-width:0; } legend { font-size:14px; color:var(--ink2); padding:0; margin-bottom:6px; }
-.linha { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; } .linha h2 { margin:0; }
+.linha { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; } .linha h2 { margin:0; }
 td button.mini { min-height:36px; padding:4px 12px; font-size:14px; }
 table { width:100%; border-collapse:collapse; font-size:15px; }
 th, td { text-align:right; padding:8px; border-top:1px solid var(--grid); font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -183,6 +185,7 @@ textarea { min-height:140px; resize:vertical; }
       <label>Mostrar<select id="vSit"><option value="">Todas</option><option value="lucro">Com lucro</option><option value="preju">Com prejuízo</option><option value="zero">Sem nenhuma venda</option></select></label>
       <label>Ordem<select id="vOrdem"><option value="res">Maior resultado</option><option value="pior">Pior resultado</option><option value="fat">Maior faturamento</option><option value="inv">Maior investimento</option><option value="ret">Maior retorno</option></select></label>
     </div>
+    <label id="lCat">Categoria<select id="fCat"></select></label>
     <label>Período<select id="per">
       <option value="hoje">Hoje</option><option value="ontem">Ontem</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option>
       <option value="mes">Este mês</option><option value="mesp">Mês passado</option><option value="tudo">Desde o início</option><option value="datas">Escolher datas</option>
@@ -190,7 +193,7 @@ textarea { min-height:140px; resize:vertical; }
     <span id="datas"><label>De<input type="date" id="de"></label><label>Até<input type="date" id="ate"></label></span>
   </div>
 
-  <div class="chips" id="fTags" role="group" aria-label="Filtrar por categoria"></div>
+  <div class="chips" id="fTags" role="group" aria-label="Filtrar por tag"></div>
 
   <div role="tabpanel" id="p-producao" aria-labelledby="aba-producao">
     <div class="topo">
@@ -224,6 +227,12 @@ textarea { min-height:140px; resize:vertical; }
       <p id="cMelhor" style="margin:0 0 12px"></p>
       <div id="tabClasses"></div>
       <p class="muted" id="cNota" style="margin:14px 0 0"></p>
+    </section>
+    <section class="card">
+      <div class="linha"><h2>Desempenho por tag</h2><button id="novaTag">Nova tag</button></div>
+      <div class="filtros"><label>Dentro da categoria<select id="tDentro"></select></label></div>
+      <div id="tabTags"></div>
+      <p class="muted" id="tNota" style="margin:14px 0 0">Uma modelo pode ter várias tags e conta em cada uma delas. Por isso a soma aqui pode passar do total.</p>
     </section>
   </div>
 
@@ -263,7 +272,8 @@ textarea { min-height:140px; resize:vertical; }
       <div><div id="fPrev" style="margin-bottom:10px"></div><label class="campo">Foto de perfil<input type="file" id="fFoto" accept="image/*"></label></div>
       <div>
         <label class="campo">Nome<input id="fNome" maxlength="80" required autocomplete="off"></label>
-        <fieldset><legend>Categorias</legend><div class="chips" id="fClasses" style="margin:0"></div></fieldset>
+        <label class="campo">Categoria<select id="fCategoria" style="display:block;width:100%;margin-top:4px;font-size:16px"></select></label>
+        <fieldset><legend>Tags</legend><div class="chips" id="fClasses" style="margin:0"></div></fieldset>
         <label class="campo">Descrição<textarea id="fDesc" maxlength="2000" placeholder="Estilo, história, personalidade, público…"></textarea></label>
         <div class="filtros" style="margin:0"><label>Data da criação<input type="date" id="fData" required></label><label>Hora<input type="time" id="fHoraC" required></label></div>
         <p class="muted" style="margin:8px 0 0">Já vem com a data e a hora de agora. Mude se ela foi criada em outro dia.</p>
@@ -310,13 +320,23 @@ let db, eu = null, admin = false, dados = [], vendas = [], aba = 'producao', lim
 let dataInicial = '', perfil = null, editando = null, novaFoto = null, urlPrev = null;
 // Cada aba lembra o próprio período
 const periodos = {producao:{p:'30'}, modelos:{p:'tudo'}, classes:{p:'30'}, vendas:{p:'30'}};
-let classes = [], classeEdit = null;
-const SEM_CLASSE = 0;
-const classesDe = m => classes.filter(c => (m.classificacoes || []).includes(c.id));
-// Com várias marcadas, a modelo precisa ter todas
+// "classes" guarda as duas listas: tipo 'categoria' (uma por modelo) e tipo 'tag' (quantas quiser)
+let classes = [], classeEdit = null, classeTipo = 'categoria', dentro = '';
+const cats = () => classes.filter(c => c.tipo === 'categoria'), tags = () => classes.filter(c => c.tipo === 'tag');
+const catDe = m => cats().find(c => c.id === m.categoria_id);
+const tagsDe = m => tags().filter(c => (m.classificacoes || []).includes(c.id));
+// cat: '' = todas, '0' = sem categoria. Com várias tags marcadas, a modelo precisa ter todas
+function passaCat(m, cat) { return !cat || (cat === '0' ? !catDe(m) : m.categoria_id === +cat); }
 function passaTags(m) {
-  const minhas = classesDe(m).map(c => c.id);
-  return (periodos[aba].tags || []).every(t => t === SEM_CLASSE ? !minhas.length : minhas.includes(t));
+  const f = periodos[aba], minhas = tagsDe(m).map(c => c.id);
+  return passaCat(m, f.cat) && (f.tags || []).every(t => minhas.includes(t));
+}
+function opcoes(sel, valor, primeira, ultima) {
+  const itens = [['', primeira], ...cats().map(c => [String(c.id), c.nome])];
+  if (ultima) itens.push(['0', ultima]);
+  sel.replaceChildren(...itens.map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
+  sel.value = itens.some(([v]) => v === valor) ? valor : '';
+  return sel.value;
 }
 
 /* ---------- dados ---------- */
@@ -328,7 +348,8 @@ function exemplo() {
   for (let i = 45; i >= 0; i--) for (let j = 0; j < (i ? qtd[i % qtd.length] : 1); j++) {
     const n = out.length, [f, c] = cores[n % 5];
     out.push({id: n + 1, nome: `${nomes[n % 10]} ${String(n + 1).padStart(2,'0')}`, descricao: descs[n % 4], criado_por: null,
-      classificacoes: n % 11 === 5 ? [] : [n % 2 ? 1 : 2, n % 3 ? 4 : 3, n % 5 < 3 ? 5 : 6],
+      categoria_id: n % 11 === 5 ? null : n % 3 + 1,
+      classificacoes: n % 11 === 5 ? [] : [n % 2 ? 4 : 5, n % 5 < 3 ? 6 : 7],
       foto: n % 9 === 4 ? null : 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 100"><rect width="80" height="100" fill="${f}"/><path d="M22 74V38a18 20 0 0 1 36 0v36z" fill="${c}"/><circle cx="40" cy="42" r="13" fill="${f}"/><path d="M8 100a32 30 0 0 1 64 0z" fill="${c}"/></svg>`),
       criado_em: i ? new Date(`${soma(hoje,-i)}T${String(9 + j*2).padStart(2,'0')}:${10 + (i*7+j*13)%49}:00-03:00`).toISOString() : new Date().toISOString()});
   }
@@ -355,9 +376,9 @@ async function buscar(consulta) {
 async function atualizar() {
   try {
     if (!DEMO) [dados, vendas, classes] = await Promise.all([
-      buscar(() => db.from('modelos').select('id,nome,descricao,foto,classificacoes,criado_em,registrado_em,criado_por').order('criado_em', {ascending:false}).order('id', {ascending:false})),
+      buscar(() => db.from('modelos').select('id,nome,descricao,foto,categoria_id,classificacoes,criado_em,registrado_em,criado_por').order('criado_em', {ascending:false}).order('id', {ascending:false})),
       admin ? buscar(() => db.from('resultados').select('modelo_id,dia,investido,vendas,faturado').order('dia').order('modelo_id')) : [],
-      buscar(() => db.from('classificacoes').select('id,nome').order('id')),
+      buscar(() => db.from('classificacoes').select('id,nome,tipo').order('id')),
     ]);
     classes.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     for (const m of dados) m.dia = diaDe(new Date(m.criado_em));
@@ -440,18 +461,16 @@ function desenhar() {
   const [de, ate] = intervalo();
   ({producao: telaProducao, modelos: telaModelos, classes: telaClasses, vendas: telaVendas})[aba](de, ate);
 }
-function pills(m) { const d = el('span', 'pills'); d.append(...classesDe(m).map(c => el('span', '', c.nome))); return d; }
+function pills(m) { const d = el('span', 'pills'), c = catDe(m); if (c) d.append(el('span', 'cat', c.nome)); d.append(...tagsDe(m).map(t => el('span', '', t.nome))); return d; }
 function desenharTags() {
-  const f = periodos[aba], caixa = $('fTags'), foco = caixa.contains(document.activeElement) ? document.activeElement.dataset.id : null;
-  caixa.hidden = !['modelos','vendas'].includes(aba) || !classes.length;
-  f.tags = (f.tags || []).filter(t => t === SEM_CLASSE || classes.some(c => c.id === t));
-  caixa.replaceChildren(...[...classes, {id: SEM_CLASSE, nome: 'Sem categoria'}].map(c => {
+  const f = periodos[aba], caixa = $('fTags'), foco = caixa.contains(document.activeElement) ? document.activeElement.dataset.id : null, tem = ['modelos','vendas'].includes(aba);
+  $('lCat').hidden = !tem; caixa.hidden = !tem || !tags().length;
+  f.cat = opcoes($('fCat'), f.cat || '', 'Todas', 'Sem categoria');
+  f.tags = (f.tags || []).filter(t => tags().some(c => c.id === t));
+  caixa.replaceChildren(...tags().map(c => {
     const b = el('button', '', c.nome), ligada = f.tags.includes(c.id);
     b.dataset.id = c.id; b.setAttribute('aria-pressed', ligada);
-    b.onclick = () => {
-      f.tags = ligada ? f.tags.filter(t => t !== c.id) : c.id === SEM_CLASSE ? [SEM_CLASSE] : [...f.tags.filter(t => t !== SEM_CLASSE), c.id];
-      limite = PAGINA; desenhar();
-    };
+    b.onclick = () => { f.tags = ligada ? f.tags.filter(t => t !== c.id) : [...f.tags, c.id]; limite = PAGINA; desenhar(); };
     return b;
   }));
   if (foco !== null) caixa.querySelector(`[data-id="${foco}"]`)?.focus();
@@ -460,32 +479,44 @@ function telaClasses(de, ate) {
   const dinheiro = new Map();
   for (const r of vendas) if (r.dia >= de && r.dia <= ate) { const x = dinheiro.get(r.modelo_id) || {inv:0, fat:0}; x.inv += +r.investido; x.fat += +r.faturado; dinheiro.set(r.modelo_id, x); }
   const resumo = (c, lista) => lista.reduce((a, m) => { const x = dinheiro.get(m.id); if (x) { a.inv += x.inv; a.fat += x.fat; } return a; }, {c, n: lista.length, inv:0, fat:0});
-  const ret = x => x.inv ? x.fat / x.inv : -1;
-  const linhasC = classes.map(c => resumo(c, dados.filter(m => (m.classificacoes || []).includes(c.id)))).sort((a, b) => ret(b) - ret(a) || b.n - a.n);
-  const sem = resumo({id: SEM_CLASSE, nome: 'Sem categoria'}, dados.filter(m => !classesDe(m).length));
-  const melhor = linhasC.find(x => x.inv > 0), temVenda = linhasC.some(x => x.inv || x.fat);
-  $('novaClasse').hidden = !admin;
+  const ret = x => x.inv ? x.fat / x.inv : -1, ordem = (a, b) => ret(b) - ret(a) || b.n - a.n;
+  $('novaClasse').hidden = $('novaTag').hidden = !admin;
+
+  // Categorias: cada modelo entra uma vez só, então o total bate
+  const lc = cats().map(c => resumo(c, dados.filter(m => m.categoria_id === c.id))).sort(ordem);
+  const sem = resumo({id: 0, nome: 'Sem categoria'}, dados.filter(m => !catDe(m))), melhor = lc.find(x => x.inv > 0), total = resumo({nome: 'Total'}, dados);
   $('cMelhor').hidden = !melhor;
   if (melhor) $('cMelhor').textContent = `Melhor retorno no período: ${melhor.c.nome}, com ${reais(ret(melhor))} para cada R$ 1 investido.`;
-  $('cNota').textContent = 'Uma modelo pode ter mais de uma categoria, então ela conta em todas as que tiver.'
-    + (admin && !temVenda ? ' Os valores aparecem quando houver vendas e anúncios registrados.' : '');
-  $('cNota').hidden = !classes.length;
-  if (!classes.length) return $('tabClasses').replaceChildren(el('p', 'muted', admin ? 'Nenhuma categoria ainda. Clique em "Nova categoria" para criar a primeira e depois marque em cada modelo.' : 'Nenhuma categoria ainda.'));
+  $('cNota').hidden = !cats().length;
+  $('cNota').textContent = 'Cada modelo conta uma vez só.' + (admin && !total.inv && !total.fat ? ' Os valores aparecem quando houver vendas e anúncios registrados.' : '');
+  $('tabClasses').replaceChildren(cats().length ? tabelaGrupo('Categoria', sem.n ? [...lc, sem] : lc, x => verModelos(String(x.c.id), []), total)
+    : el('p', 'muted', admin ? 'Nenhuma categoria ainda. Clique em "Nova categoria" para criar a primeira e depois escolha em cada modelo.' : 'Nenhuma categoria ainda.'));
+
+  // Tags: olha só as modelos da categoria escolhida
+  dentro = opcoes($('tDentro'), dentro, 'Todas as categorias', 'Sem categoria');
+  const base = dados.filter(m => passaCat(m, dentro));
+  const lt = tags().map(c => resumo(c, base.filter(m => (m.classificacoes || []).includes(c.id)))).filter(x => !dentro || x.n).sort(ordem);
+  $('tNota').hidden = !lt.length;
+  $('tabTags').replaceChildren(lt.length ? tabelaGrupo('Tag', lt, x => verModelos(dentro, [x.c.id]))
+    : el('p', 'muted', tags().length ? 'Nenhuma modelo dessa categoria tem tag ainda.' : admin ? 'Nenhuma tag ainda. Clique em "Nova tag" para criar a primeira.' : 'Nenhuma tag ainda.'));
+}
+function verModelos(cat, ids) { periodos.modelos = {p:'tudo', cat, tags: ids}; $('mBusca').value = ''; limite = PAGINA; trocarAba('modelos'); }
+function tabelaGrupo(titulo, linhas, abrir, total) {
   const tab = el('table'), cab = el('tr'), th = el('thead'), tb = el('tbody');
-  const colunas = [['Categoria'],['Modelos']].concat(admin ? [['Investido','extra'],['Faturado','extra'],['Resultado','extra'],['Retorno por R$ 1'],['']] : []);
-  for (const [n, c] of colunas) { const h = el('th', c, n); h.scope = 'col'; cab.append(h); }
-  for (const x of sem.n ? [...linhasC, sem] : linhasC) {
-    const tr = el('tr'), td = el('td'), b = el('button', 'quem', x.c.nome), v = x.inv || x.fat;
-    b.title = 'Ver as modelos'; b.onclick = () => { periodos.modelos = {p:'tudo', tags:[x.c.id]}; $('mBusca').value = ''; limite = PAGINA; trocarAba('modelos'); };
-    td.append(b); tr.append(td, el('td', '', x.n));
+  for (const [n, c] of [[titulo],['Modelos']].concat(admin ? [['Investido','extra'],['Faturado','extra'],['Resultado','extra'],['Retorno por R$ 1'],['']] : [])) { const h = el('th', c, n); h.scope = 'col'; cab.append(h); }
+  const linha = (x, primeira) => {
+    const tr = el('tr'), v = x.inv || x.fat; tr.append(primeira, el('td', '', x.n));
     if (admin) {
       const ac = el('td');
-      if (x.c.id !== SEM_CLASSE) { const e = el('button', 'mini', 'Editar'); e.setAttribute('aria-label', 'Editar ' + x.c.nome); e.onclick = () => abrirClasse(x.c); ac.append(e); }
+      if (x.c.id) { const e = el('button', 'mini', 'Editar'); e.setAttribute('aria-label', 'Editar ' + x.c.nome); e.onclick = () => abrirClasse(x.c, x.c.tipo); ac.append(e); }
       tr.append(el('td', 'extra', v ? reais(x.inv) : '–'), el('td', 'extra', v ? reais(x.fat) : '–'), el('td', 'extra ' + sinal(x.fat - x.inv), v ? reais(x.fat - x.inv) : '–'), el('td', '', retorno(x.fat, x.inv)), ac);
     }
-    tb.append(tr);
-  }
-  th.append(cab); tab.append(th, tb); $('tabClasses').replaceChildren(tab);
+    return tr;
+  };
+  for (const x of linhas) { const td = el('td'), b = el('button', 'quem', x.c.nome); b.title = 'Ver as modelos'; b.onclick = () => abrir(x); td.append(b); tb.append(linha(x, td)); }
+  th.append(cab); tab.append(th, tb);
+  if (total) { const tf = el('tfoot'); tf.append(linha(total, el('td', '', 'Total'))); tab.append(tf); }
+  return tab;
 }
 function telaProducao(de, ate) {
   const hoje = hojeE(), cont = {}, primeiro = primeiroDia();
@@ -533,7 +564,7 @@ function telaModelos(de, ate) {
   const lista = dados.filter(m => m.dia >= de && m.dia <= ate && limpa(m.nome + ' ' + m.descricao).includes(q) && passaTags(m));
   if (o === 'antigas') lista.reverse();
   if (o === 'nome') lista.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', {numeric:true}));
-  $('mQtd').textContent = lista.length ? plural(lista.length) : dados.length ? 'Nenhuma modelo encontrada. Mude a busca, a categoria ou o período.' : 'Nenhuma modelo ainda. Clique em "Nova modelo" para começar.';
+  $('mQtd').textContent = lista.length ? plural(lista.length) : dados.length ? 'Nenhuma modelo encontrada. Mude a busca, a categoria, as tags ou o período.' : 'Nenhuma modelo ainda. Clique em "Nova modelo" para começar.';
   $('grade').replaceChildren(...lista.slice(0, limite).map(m => cartao(m)));
   $('mais').hidden = lista.length <= limite;
   carregarFotos($('grade'));
@@ -645,7 +676,8 @@ function abrirForm(m) {
   $('fData').max = hojeE(); $('fData').value = diaDe(quandoFoi); $('fHoraC').value = fHora.format(quandoFoi);
   dataInicial = $('fData').value + $('fHoraC').value;
   $('fNome').value = m?.nome || ''; $('fDesc').value = m?.descricao || '';
-  $('fClasses').replaceChildren(...(classes.length ? classes.map(c => {
+  opcoes($('fCategoria'), String(m?.categoria_id || ''), 'Sem categoria');
+  $('fClasses').replaceChildren(...(tags().length ? tags().map(c => {
     const l = el('label'), i = el('input'); i.type = 'checkbox'; i.value = c.id; i.checked = !!m && (m.classificacoes || []).includes(c.id);
     l.append(i, c.nome); return l;
   }) : [el('span', 'muted', 'Nenhuma criada ainda.')]));
@@ -680,7 +712,7 @@ $('fModelo').onsubmit = async e => {
   $('fSalvar').disabled = true; $('mForm').textContent = '';
   let enviada = null;
   try {
-    const campos = {nome, descricao, classificacoes: [...$('fClasses').querySelectorAll('input:checked')].map(i => +i.value)};
+    const campos = {nome, descricao, categoria_id: +$('fCategoria').value || null, classificacoes: [...$('fClasses').querySelectorAll('input:checked')].map(i => +i.value)};
     if (mudouData) campos.criado_em = criada.toISOString();
     if (DEMO) {
       if (novaFoto) campos.foto = URL.createObjectURL(novaFoto);
@@ -724,29 +756,32 @@ $('pApagar').onclick = async () => {
   }
 };
 
-function abrirClasse(c) {
-  classeEdit = c; $('mClasse').textContent = '';
-  $('cTit').textContent = c ? 'Editar categoria' : 'Nova categoria'; $('cNome').value = c?.nome || ''; $('cApagar').hidden = !c;
+function abrirClasse(c, tipo) {
+  classeEdit = c; classeTipo = tipo; $('mClasse').textContent = '';
+  $('cTit').textContent = (c ? 'Editar ' : 'Nova ') + tipo; $('cNome').value = c?.nome || ''; $('cApagar').hidden = !c;
   $('dClasse').showModal(); $('cNome').focus();
 }
-$('novaClasse').onclick = () => abrirClasse(null);
+$('novaClasse').onclick = () => abrirClasse(null, 'categoria');
+$('novaTag').onclick = () => abrirClasse(null, 'tag');
+$('tDentro').onchange = () => { dentro = $('tDentro').value; desenhar(); };
+$('fCat').onchange = () => { periodos[aba].cat = $('fCat').value; limite = PAGINA; desenhar(); };
 $('cCancelar').onclick = () => $('dClasse').close();
 $('fClasse').onsubmit = async e => {
   e.preventDefault();
   const nome = $('cNome').value.trim(), c = classeEdit;
   if (!nome) { $('mClasse').textContent = 'Digite o nome.'; return; }
-  if (classes.some(x => x.id !== c?.id && limpa(x.nome) === limpa(nome))) { $('mClasse').textContent = 'Já existe uma categoria com esse nome.'; return; }
+  if (classes.some(x => x.tipo === classeTipo && x.id !== c?.id && limpa(x.nome) === limpa(nome))) { $('mClasse').textContent = `Já existe uma ${classeTipo} com esse nome.`; return; }
   $('cSalvar').disabled = true;
   try {
-    if (DEMO) { if (c) classes.find(x => x.id === c.id).nome = nome; else classes.push({id: Date.now(), nome}); }
-    else { const {error} = await (c ? db.from('classificacoes').update({nome}).eq('id', c.id) : db.from('classificacoes').insert({nome})); if (error) throw error; }
+    if (DEMO) { if (c) classes.find(x => x.id === c.id).nome = nome; else classes.push({id: Date.now(), nome, tipo: classeTipo}); }
+    else { const {error} = await (c ? db.from('classificacoes').update({nome}).eq('id', c.id) : db.from('classificacoes').insert({nome, tipo: classeTipo})); if (error) throw error; }
     $('dClasse').close(); await atualizar();
-  } catch (err) { console.error(err); $('mClasse').textContent = err.code === '23505' ? 'Já existe uma categoria com esse nome.' : 'Não salvou. Tente de novo.'; }
+  } catch (err) { console.error(err); $('mClasse').textContent = err.code === '23505' ? `Já existe uma ${classeTipo} com esse nome.` : 'Não salvou. Tente de novo.'; }
   $('cSalvar').disabled = false;
 };
 $('cApagar').onclick = async () => {
   const c = classeEdit;
-  if (!confirm(`Apagar a categoria ${c.nome}? As modelos continuam, só perdem essa marcação.`)) return;
+  if (!confirm(`Apagar a ${classeTipo} ${c.nome}? As modelos continuam, só perdem essa marcação.`)) return;
   try {
     if (DEMO) classes = classes.filter(x => x.id !== c.id);
     else { const {error} = await db.from('classificacoes').delete().eq('id', c.id); if (error) throw error; }
@@ -831,7 +866,7 @@ document.addEventListener('visibilitychange', recarrega);
 setInterval(recarrega, 60000);
 
 (async () => {
-  if (DEMO) { classes = ['Loira','Morena','Coroa','Jovem (18+)','Magrinha','Gordinha'].map((nome, i) => ({id: i + 1, nome})); dados = exemplo(); vendas = exemploVendas(); admin = true; return abrir(null); }
+  if (DEMO) { classes = ['Loira','Morena','Coroa','Magrinha','Gordinha','Tatuada','Fitness'].map((nome, i) => ({id: i + 1, nome, tipo: i < 3 ? 'categoria' : 'tag'})); dados = exemplo(); vendas = exemploVendas(); admin = true; return abrir(null); }
   try {
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; s.onload = ok; s.onerror = no; document.head.append(s); });
     db = supabase.createClient(CFG.url, CFG.chave);
