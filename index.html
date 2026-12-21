@@ -91,6 +91,15 @@ button:disabled { opacity:.6; cursor:default; }
 svg text { fill:var(--ink2); font-size:12px; font-variant-numeric:tabular-nums; }
 svg text.val { fill:var(--ink); font-weight:600; }
 .hit { fill:transparent; } .hit:hover, .hit:focus { fill:var(--grid); fill-opacity:.6; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+.chips button, .chips label { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--axis); border-radius:999px; background:var(--surface); min-height:38px; padding:4px 14px; font-size:14px; cursor:pointer; }
+.chips button[aria-pressed=true], .chips label:has(:checked) { border-color:var(--accent); background:var(--track); color:var(--accent); font-weight:500; }
+.chips input { min-height:0; width:16px; height:16px; margin:0; accent-color:var(--button); }
+.pills { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+.pills span { background:var(--track); border-radius:999px; padding:1px 9px; font-size:12px; }
+fieldset { border:0; padding:0; margin:0 0 14px; min-width:0; } legend { font-size:14px; color:var(--ink2); padding:0; margin-bottom:6px; }
+.linha { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; } .linha h2 { margin:0; }
+td button.mini { min-height:36px; padding:4px 12px; font-size:14px; }
 table { width:100%; border-collapse:collapse; font-size:15px; }
 th, td { text-align:right; padding:8px; border-top:1px solid var(--grid); font-variant-numeric:tabular-nums; white-space:nowrap; }
 th { border-top:0; color:var(--ink2); font-size:14px; font-weight:400; }
@@ -115,14 +124,14 @@ textarea { min-height:140px; resize:vertical; }
 #login { max-width:360px; margin:12vh auto; }
 #login button { width:100%; }
 @media (max-width:760px) {
-  .tabs { gap:0; } .tabs button { flex:1 1 0; justify-content:center; gap:6px; padding:8px 4px; min-width:0; }
+  .tabs { gap:0; } .tabs button { flex:1 1 auto; justify-content:center; padding:8px 4px; font-size:13px; } .tabs .ico { display:none; }
   .topo { grid-template-columns:1fr; gap:0; }
   .tiles { grid-template-columns:1fr 1fr; gap:10px; }
   .tiles .card { padding:14px; } .tiles strong { font-size:19px; } .rot .ico { display:none; }
   .ultimas { grid-template-columns:repeat(3,1fr); } .ultimas > :nth-child(n+4) { display:none; }
   .grade { grid-template-columns:1fr 1fr; gap:10px; }
   .filtros label { flex:1 1 140px; }
-  .extra { display:none; } table { font-size:14px; } th, td { padding:8px 4px; }
+  .extra { display:none; } table { font-size:14px; } th { white-space:normal; } th, td { padding:8px 4px; }
   .quem .foto { width:32px; height:32px; }
   .duas { grid-template-columns:1fr; } .duas .foto { max-width:240px; width:100%; margin:0 auto; }
 }
@@ -150,6 +159,7 @@ textarea { min-height:140px; resize:vertical; }
     <span class="marca" aria-hidden="true">Dash de modelos</span><span class="grupo" aria-hidden="true">Operação</span>
     <button role="tab" id="aba-producao" aria-controls="p-producao"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V4M19 20v-9"/></svg>Produção</button>
     <button role="tab" id="aba-modelos" aria-controls="p-modelos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M18 14a7 7 0 0 1 4 7"/></svg>Modelos</button>
+    <button role="tab" id="aba-classes" aria-controls="p-classes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V3h9l9 9-9 9zM8 8h.01"/></svg>Classificações</button>
     <span class="grupo" id="gAnalise" aria-hidden="true">Análise</span>
     <button role="tab" id="aba-vendas" aria-controls="p-vendas" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Vendas</button>
   </div>
@@ -170,6 +180,8 @@ textarea { min-height:140px; resize:vertical; }
     </select></label>
     <span id="datas"><label>De<input type="date" id="de"></label><label>Até<input type="date" id="ate"></label></span>
   </div>
+
+  <div class="chips" id="fTags" role="group" aria-label="Filtrar por classificação"></div>
 
   <div role="tabpanel" id="p-producao" aria-labelledby="aba-producao">
     <div class="topo">
@@ -197,6 +209,15 @@ textarea { min-height:140px; resize:vertical; }
     <button class="mais" id="mais">Mostrar mais</button>
   </div>
 
+  <div role="tabpanel" id="p-classes" aria-labelledby="aba-classes" hidden>
+    <section class="card">
+      <div class="linha"><h2>Desempenho por classificação</h2><button id="novaClasse">Nova classificação</button></div>
+      <p id="cMelhor" style="margin:0 0 12px"></p>
+      <div id="tabClasses"></div>
+      <p class="muted" id="cNota" style="margin:14px 0 0"></p>
+    </section>
+  </div>
+
   <div role="tabpanel" id="p-vendas" aria-labelledby="aba-vendas" hidden>
     <section class="tiles">
       <div class="card"><span class="rot">Investido em anúncios<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4h4l9 5V5l-9 5zM20 9v6"/></svg></span><strong id="vInv"></strong><span class="muted">Meta Ads</span><span class="delta" id="vInvD"></span></div>
@@ -217,6 +238,7 @@ textarea { min-height:140px; resize:vertical; }
     <div>
       <h2 id="pNome"></h2>
       <p class="muted" id="pData" style="margin:4px 0 14px"></p>
+      <div class="pills" id="pTags" style="margin:0 0 12px"></div>
       <div class="desc" id="pDesc"></div>
       <div class="numeros" id="pNum"></div>
       <p class="msg err" id="mPerfil" role="alert"></p>
@@ -232,6 +254,7 @@ textarea { min-height:140px; resize:vertical; }
       <div><div id="fPrev" style="margin-bottom:10px"></div><label class="campo">Foto de perfil<input type="file" id="fFoto" accept="image/*"></label></div>
       <div>
         <label class="campo">Nome<input id="fNome" maxlength="80" required autocomplete="off"></label>
+        <fieldset><legend>Classificações</legend><div class="chips" id="fClasses" style="margin:0"></div></fieldset>
         <label class="campo">Descrição<textarea id="fDesc" maxlength="2000" placeholder="Estilo, história, personalidade, público…"></textarea></label>
         <div class="filtros" style="margin:0"><label>Data da criação<input type="date" id="fData" required></label><label>Hora<input type="time" id="fHoraC" required></label></div>
         <p class="muted" style="margin:8px 0 0">Já vem com a data e a hora de agora. Mude se ela foi criada em outro dia.</p>
@@ -239,6 +262,14 @@ textarea { min-height:140px; resize:vertical; }
       </div>
     </div>
     <div class="acoes"><button class="main" id="fSalvar">Salvar</button><button type="button" id="fCancelar">Cancelar</button></div>
+  </form>
+</dialog>
+<dialog id="dClasse" aria-labelledby="cTit" style="width:min(420px, calc(100vw - 24px))">
+  <form id="fClasse">
+    <h2 id="cTit" style="margin-bottom:16px"></h2>
+    <label class="campo">Nome<input id="cNome" maxlength="40" required autocomplete="off"></label>
+    <p class="msg err" id="mClasse" role="alert"></p>
+    <div class="acoes"><button class="main" id="cSalvar">Salvar</button><button type="button" id="cCancelar">Cancelar</button><button type="button" id="cApagar" class="danger">Apagar</button></div>
   </form>
 </dialog>
 <div id="tip" hidden></div>
@@ -249,7 +280,7 @@ const $ = id => document.getElementById(id);
 const CFG = window.CONFIG || {}, META = CFG.metaPorDia || 2, TZ = 'America/Sao_Paulo';
 const DEMO = !CFG.url || !CFG.chave;
 const SEM = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
-const ABAS = ['producao','modelos','vendas'], PAGINA = 48;
+const ABAS = ['producao','modelos','classes','vendas'], PAGINA = 48;
 const fDia = new Intl.DateTimeFormat('en-CA', {timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit'});
 const fHora = new Intl.DateTimeFormat('pt-BR', {timeZone:TZ, hour:'2-digit', minute:'2-digit'});
 const num = (n, c=0) => n.toLocaleString('pt-BR', {minimumFractionDigits:c, maximumFractionDigits:c});
@@ -269,7 +300,15 @@ function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.c
 let db, eu = null, admin = false, dados = [], vendas = [], aba = 'producao', limite = PAGINA, versao = '';
 let dataInicial = '', perfil = null, editando = null, novaFoto = null, urlPrev = null;
 // Cada aba lembra o próprio período
-const periodos = {producao:{p:'30'}, modelos:{p:'tudo'}, vendas:{p:'30'}};
+const periodos = {producao:{p:'30'}, modelos:{p:'tudo'}, classes:{p:'30'}, vendas:{p:'30'}};
+let classes = [], classeEdit = null;
+const SEM_CLASSE = 0;
+const classesDe = m => classes.filter(c => (m.classificacoes || []).includes(c.id));
+// Com várias marcadas, a modelo precisa ter todas
+function passaTags(m) {
+  const minhas = classesDe(m).map(c => c.id);
+  return (periodos[aba].tags || []).every(t => t === SEM_CLASSE ? !minhas.length : minhas.includes(t));
+}
 
 /* ---------- dados ---------- */
 function exemplo() {
@@ -280,6 +319,7 @@ function exemplo() {
   for (let i = 45; i >= 0; i--) for (let j = 0; j < (i ? qtd[i % qtd.length] : 1); j++) {
     const n = out.length, [f, c] = cores[n % 5];
     out.push({id: n + 1, nome: `${nomes[n % 10]} ${String(n + 1).padStart(2,'0')}`, descricao: descs[n % 4], criado_por: null,
+      classificacoes: n % 11 === 5 ? [] : [n % 2 ? 1 : 2, n % 3 ? 4 : 3, n % 5 < 3 ? 5 : 6],
       foto: n % 9 === 4 ? null : 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 100"><rect width="80" height="100" fill="${f}"/><path d="M22 74V38a18 20 0 0 1 36 0v36z" fill="${c}"/><circle cx="40" cy="42" r="13" fill="${f}"/><path d="M8 100a32 30 0 0 1 64 0z" fill="${c}"/></svg>`),
       criado_em: i ? new Date(`${soma(hoje,-i)}T${String(9 + j*2).padStart(2,'0')}:${10 + (i*7+j*13)%49}:00-03:00`).toISOString() : new Date().toISOString()});
   }
@@ -305,14 +345,16 @@ async function buscar(consulta) {
 }
 async function atualizar() {
   try {
-    if (!DEMO) [dados, vendas] = await Promise.all([
-      buscar(() => db.from('modelos').select('id,nome,descricao,foto,criado_em,registrado_em,criado_por').order('criado_em', {ascending:false}).order('id', {ascending:false})),
+    if (!DEMO) [dados, vendas, classes] = await Promise.all([
+      buscar(() => db.from('modelos').select('id,nome,descricao,foto,classificacoes,criado_em,registrado_em,criado_por').order('criado_em', {ascending:false}).order('id', {ascending:false})),
       admin ? buscar(() => db.from('resultados').select('modelo_id,dia,investido,vendas,faturado').order('dia').order('modelo_id')) : [],
+      buscar(() => db.from('classificacoes').select('id,nome').order('id')),
     ]);
+    classes.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     for (const m of dados) m.dia = diaDe(new Date(m.criado_em));
     dados.sort((a, b) => new Date(b.criado_em) - new Date(a.criado_em));
     $('mGeral').hidden = true;
-    const v = JSON.stringify([hojeE(), dados, vendas]);
+    const v = JSON.stringify([hojeE(), dados, vendas, classes]);
     if (v !== versao) { versao = v; desenhar(); }
   } catch (e) {
     console.error(e);
@@ -385,8 +427,56 @@ function desenhar() {
   $('per').value = f.p; $('datas').hidden = f.p !== 'datas';
   $('de').value = f.de || ''; $('ate').value = f.ate || ''; $('de').max = $('ate').max = hojeE();
   $('fModelos').hidden = aba !== 'modelos'; $('fVendas').hidden = aba !== 'vendas';
+  desenharTags();
   const [de, ate] = intervalo();
-  ({producao: telaProducao, modelos: telaModelos, vendas: telaVendas})[aba](de, ate);
+  ({producao: telaProducao, modelos: telaModelos, classes: telaClasses, vendas: telaVendas})[aba](de, ate);
+}
+function pills(m) { const d = el('span', 'pills'); d.append(...classesDe(m).map(c => el('span', '', c.nome))); return d; }
+function desenharTags() {
+  const f = periodos[aba], caixa = $('fTags'), foco = caixa.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+  caixa.hidden = !['modelos','vendas'].includes(aba) || !classes.length;
+  f.tags = (f.tags || []).filter(t => t === SEM_CLASSE || classes.some(c => c.id === t));
+  caixa.replaceChildren(...[...classes, {id: SEM_CLASSE, nome: 'Sem classificação'}].map(c => {
+    const b = el('button', '', c.nome), ligada = f.tags.includes(c.id);
+    b.dataset.id = c.id; b.setAttribute('aria-pressed', ligada);
+    b.onclick = () => {
+      f.tags = ligada ? f.tags.filter(t => t !== c.id) : c.id === SEM_CLASSE ? [SEM_CLASSE] : [...f.tags.filter(t => t !== SEM_CLASSE), c.id];
+      limite = PAGINA; desenhar();
+    };
+    return b;
+  }));
+  if (foco !== null) caixa.querySelector(`[data-id="${foco}"]`)?.focus();
+}
+function telaClasses(de, ate) {
+  const dinheiro = new Map();
+  for (const r of vendas) if (r.dia >= de && r.dia <= ate) { const x = dinheiro.get(r.modelo_id) || {inv:0, fat:0}; x.inv += +r.investido; x.fat += +r.faturado; dinheiro.set(r.modelo_id, x); }
+  const resumo = (c, lista) => lista.reduce((a, m) => { const x = dinheiro.get(m.id); if (x) { a.inv += x.inv; a.fat += x.fat; } return a; }, {c, n: lista.length, inv:0, fat:0});
+  const ret = x => x.inv ? x.fat / x.inv : -1;
+  const linhasC = classes.map(c => resumo(c, dados.filter(m => (m.classificacoes || []).includes(c.id)))).sort((a, b) => ret(b) - ret(a) || b.n - a.n);
+  const sem = resumo({id: SEM_CLASSE, nome: 'Sem classificação'}, dados.filter(m => !classesDe(m).length));
+  const melhor = linhasC.find(x => x.inv > 0), temVenda = linhasC.some(x => x.inv || x.fat);
+  $('novaClasse').hidden = !admin;
+  $('cMelhor').hidden = !melhor;
+  if (melhor) $('cMelhor').textContent = `Melhor retorno no período: ${melhor.c.nome}, com ${reais(ret(melhor))} para cada R$ 1 investido.`;
+  $('cNota').textContent = 'Uma modelo pode ter mais de uma classificação, então ela conta em todas as que tiver.'
+    + (admin && !temVenda ? ' Os valores aparecem quando houver vendas e anúncios registrados.' : '');
+  $('cNota').hidden = !classes.length;
+  if (!classes.length) return $('tabClasses').replaceChildren(el('p', 'muted', admin ? 'Nenhuma classificação ainda. Clique em "Nova classificação" para criar a primeira e depois marque em cada modelo.' : 'Nenhuma classificação ainda.'));
+  const tab = el('table'), cab = el('tr'), th = el('thead'), tb = el('tbody');
+  const colunas = [['Classificação'],['Modelos']].concat(admin ? [['Investido','extra'],['Faturado','extra'],['Resultado','extra'],['Retorno por R$ 1'],['']] : []);
+  for (const [n, c] of colunas) { const h = el('th', c, n); h.scope = 'col'; cab.append(h); }
+  for (const x of sem.n ? [...linhasC, sem] : linhasC) {
+    const tr = el('tr'), td = el('td'), b = el('button', 'quem', x.c.nome), v = x.inv || x.fat;
+    b.title = 'Ver as modelos'; b.onclick = () => { periodos.modelos = {p:'tudo', tags:[x.c.id]}; $('mBusca').value = ''; limite = PAGINA; trocarAba('modelos'); };
+    td.append(b); tr.append(td, el('td', '', x.n));
+    if (admin) {
+      const ac = el('td');
+      if (x.c.id !== SEM_CLASSE) { const e = el('button', 'mini', 'Editar'); e.setAttribute('aria-label', 'Editar ' + x.c.nome); e.onclick = () => abrirClasse(x.c); ac.append(e); }
+      tr.append(el('td', 'extra', v ? reais(x.inv) : '–'), el('td', 'extra', v ? reais(x.fat) : '–'), el('td', 'extra ' + sinal(x.fat - x.inv), v ? reais(x.fat - x.inv) : '–'), el('td', '', retorno(x.fat, x.inv)), ac);
+    }
+    tb.append(tr);
+  }
+  th.append(cab); tab.append(th, tb); $('tabClasses').replaceChildren(tab);
 }
 function telaProducao(de, ate) {
   const hoje = hojeE(), cont = {}, primeiro = primeiroDia();
@@ -425,16 +515,16 @@ function telaProducao(de, ate) {
 function cartao(m, mini) {
   const b = el('button', 'modelo'), t = el('span', 'txt');
   t.append(el('b', '', m.nome));
-  if (!mini) { t.append(el('span', 'muted', quando(m))); if (m.descricao) t.append(el('p', '', m.descricao)); }
+  if (!mini) { t.append(el('span', 'muted', quando(m)), pills(m)); if (m.descricao) t.append(el('p', '', m.descricao)); }
   b.append(foto(m), t); b.onclick = () => abrirPerfil(m.id);
   return b;
 }
 function telaModelos(de, ate) {
   const q = limpa($('mBusca').value), o = $('mOrdem').value;
-  const lista = dados.filter(m => m.dia >= de && m.dia <= ate && limpa(m.nome + ' ' + m.descricao).includes(q));
+  const lista = dados.filter(m => m.dia >= de && m.dia <= ate && limpa(m.nome + ' ' + m.descricao).includes(q) && passaTags(m));
   if (o === 'antigas') lista.reverse();
   if (o === 'nome') lista.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', {numeric:true}));
-  $('mQtd').textContent = lista.length ? plural(lista.length) : dados.length ? 'Nenhuma modelo encontrada. Mude a busca ou o período.' : 'Nenhuma modelo ainda. Clique em "Nova modelo" para começar.';
+  $('mQtd').textContent = lista.length ? plural(lista.length) : dados.length ? 'Nenhuma modelo encontrada. Mude a busca, a classificação ou o período.' : 'Nenhuma modelo ainda. Clique em "Nova modelo" para começar.';
   $('grade').replaceChildren(...lista.slice(0, limite).map(m => cartao(m)));
   $('mais').hidden = lista.length <= limite;
   carregarFotos($('grade'));
@@ -444,7 +534,7 @@ function telaVendas(de, ate) {
   for (const r of vendas) if (r.dia >= de && r.dia <= ate) { const x = por.get(r.modelo_id); if (x) { x.inv += +r.investido; x.fat += +r.faturado; x.qtd += +r.vendas; x.linhas.push(r); } }
   const ret = x => x.inv ? x.fat / x.inv : -1, res = x => x.fat - x.inv;
   const ordem = {res: (a, b) => res(b) - res(a), pior: (a, b) => res(a) - res(b), fat: (a, b) => b.fat - a.fat, inv: (a, b) => b.inv - a.inv, ret: (a, b) => ret(b) - ret(a)}[$('vOrdem').value];
-  const lista = [...por.values()].filter(x => x.linhas.length && limpa(x.m.nome).includes(q)
+  const lista = [...por.values()].filter(x => x.linhas.length && limpa(x.m.nome).includes(q) && passaTags(x.m)
     && (!sit || (sit === 'lucro' ? res(x) > 0 : sit === 'preju' ? res(x) < 0 : x.qtd === 0))).sort(ordem);
   const t = lista.reduce((a, x) => ({inv: a.inv + x.inv, fat: a.fat + x.fat, qtd: a.qtd + x.qtd}), {inv:0, fat:0, qtd:0});
   $('vInv').textContent = reais(t.inv); $('vFat').textContent = reais(t.fat); $('vQtd').textContent = plural(t.qtd, 'venda');
@@ -452,7 +542,7 @@ function telaVendas(de, ate) {
   $('vRes').className = sinal(t.fat - t.inv);
   // Mesma busca aplicada ao período anterior; com "Mostrar" ligado a comparação não faz sentido
   const [da, aa] = anterior(de, ate), ant = {inv:0, fat:0};
-  if (!sit) for (const r of vendas) if (r.dia >= da && r.dia <= aa && por.has(r.modelo_id) && limpa(por.get(r.modelo_id).m.nome).includes(q)) { ant.inv += +r.investido; ant.fat += +r.faturado; }
+  if (!sit) for (const r of vendas) if (r.dia >= da && r.dia <= aa && por.has(r.modelo_id) && limpa(por.get(r.modelo_id).m.nome).includes(q) && passaTags(por.get(r.modelo_id).m)) { ant.inv += +r.investido; ant.fat += +r.faturado; }
   delta('vInvD', t.inv, ant.inv, true); delta('vFatD', t.fat, ant.fat);
 
   const g = grupos(listaDias(de, ate)), soma2 = new Map(g.chaves.map(k => [k, {inv:0, fat:0}]));
@@ -528,6 +618,7 @@ function abrirPerfil(id) {
   // O dono vê quando a data foi informada à mão
   const reg = m.registrado_em && diaDe(new Date(m.registrado_em));
   if (admin && reg && reg !== m.dia) $('pData').textContent += ` (cadastrada no dash em ${completo(reg)})`;
+  $('pTags').replaceChildren(...pills(m).childNodes);
   $('pDesc').textContent = m.descricao || 'Sem descrição ainda.';
   $('mPerfil').textContent = ''; $('pNum').hidden = !admin;
   if (admin) {
@@ -545,6 +636,10 @@ function abrirForm(m) {
   $('fData').max = hojeE(); $('fData').value = diaDe(quandoFoi); $('fHoraC').value = fHora.format(quandoFoi);
   dataInicial = $('fData').value + $('fHoraC').value;
   $('fNome').value = m?.nome || ''; $('fDesc').value = m?.descricao || '';
+  $('fClasses').replaceChildren(...(classes.length ? classes.map(c => {
+    const l = el('label'), i = el('input'); i.type = 'checkbox'; i.value = c.id; i.checked = !!m && (m.classificacoes || []).includes(c.id);
+    l.append(i, c.nome); return l;
+  }) : [el('span', 'muted', 'Nenhuma criada ainda.')]));
   $('fPrev').replaceChildren(foto(m || {nome:'+'})); carregarFotos($('fPrev'));
   $('dForm').showModal(); $('fNome').focus();
 }
@@ -576,7 +671,7 @@ $('fModelo').onsubmit = async e => {
   $('fSalvar').disabled = true; $('mForm').textContent = '';
   let enviada = null;
   try {
-    const campos = {nome, descricao};
+    const campos = {nome, descricao, classificacoes: [...$('fClasses').querySelectorAll('input:checked')].map(i => +i.value)};
     if (mudouData) campos.criado_em = criada.toISOString();
     if (DEMO) {
       if (novaFoto) campos.foto = URL.createObjectURL(novaFoto);
@@ -620,6 +715,36 @@ $('pApagar').onclick = async () => {
   }
 };
 
+function abrirClasse(c) {
+  classeEdit = c; $('mClasse').textContent = '';
+  $('cTit').textContent = c ? 'Editar classificação' : 'Nova classificação'; $('cNome').value = c?.nome || ''; $('cApagar').hidden = !c;
+  $('dClasse').showModal(); $('cNome').focus();
+}
+$('novaClasse').onclick = () => abrirClasse(null);
+$('cCancelar').onclick = () => $('dClasse').close();
+$('fClasse').onsubmit = async e => {
+  e.preventDefault();
+  const nome = $('cNome').value.trim(), c = classeEdit;
+  if (!nome) { $('mClasse').textContent = 'Digite o nome.'; return; }
+  if (classes.some(x => x.id !== c?.id && limpa(x.nome) === limpa(nome))) { $('mClasse').textContent = 'Já existe uma classificação com esse nome.'; return; }
+  $('cSalvar').disabled = true;
+  try {
+    if (DEMO) { if (c) classes.find(x => x.id === c.id).nome = nome; else classes.push({id: Date.now(), nome}); }
+    else { const {error} = await (c ? db.from('classificacoes').update({nome}).eq('id', c.id) : db.from('classificacoes').insert({nome})); if (error) throw error; }
+    $('dClasse').close(); await atualizar();
+  } catch (err) { console.error(err); $('mClasse').textContent = err.code === '23505' ? 'Já existe uma classificação com esse nome.' : 'Não salvou. Tente de novo.'; }
+  $('cSalvar').disabled = false;
+};
+$('cApagar').onclick = async () => {
+  const c = classeEdit;
+  if (!confirm(`Apagar a classificação ${c.nome}? As modelos continuam, só perdem essa marcação.`)) return;
+  try {
+    if (DEMO) classes = classes.filter(x => x.id !== c.id);
+    else { const {error} = await db.from('classificacoes').delete().eq('id', c.id); if (error) throw error; }
+    $('dClasse').close(); await atualizar();
+  } catch (err) { console.error(err); $('mClasse').textContent = 'Não consegui apagar. Tente de novo.'; }
+};
+
 /* ---------- filtros e abas ---------- */
 $('per').onchange = () => { const f = periodos[aba], [a, b] = intervalo(); f.p = $('per').value; if (f.p === 'datas') { f.de = a; f.ate = b; } limite = PAGINA; desenhar(); };
 for (const k of ['de','ate']) $(k).onchange = () => { periodos[aba][k] = $(k).value; limite = PAGINA; desenhar(); };
@@ -633,7 +758,7 @@ function trocarAba(nova) {
     $('aba-' + a).setAttribute('aria-selected', a === aba);
     $('aba-' + a).tabIndex = a === aba ? 0 : -1;
   }
-  $('titulo').textContent = {producao:'Produção', modelos:'Modelos', vendas:'Vendas'}[aba];
+  $('titulo').textContent = {producao:'Produção', modelos:'Modelos', classes:'Classificações', vendas:'Vendas'}[aba];
   history.replaceState(null, '', '#' + aba);
   desenhar();
 }
@@ -679,7 +804,7 @@ document.addEventListener('visibilitychange', recarrega);
 setInterval(recarrega, 60000);
 
 (async () => {
-  if (DEMO) { dados = exemplo(); vendas = exemploVendas(); admin = true; return abrir(null); }
+  if (DEMO) { classes = ['Loira','Morena','Coroa','Jovem (18+)','Magrinha','Gordinha'].map((nome, i) => ({id: i + 1, nome})); dados = exemplo(); vendas = exemploVendas(); admin = true; return abrir(null); }
   try {
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; s.onload = ok; s.onerror = no; document.head.append(s); });
     db = supabase.createClient(CFG.url, CFG.chave);
