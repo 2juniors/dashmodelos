@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Dash de modelos</title>
+<script>try { const t = localStorage.getItem("tema"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
 <style>
@@ -15,12 +16,18 @@
   --track:#dcebf8; --good:#0a7a4b; --bad:#c9303c; --shadow:0 1px 3px rgba(15,23,42,.06),0 4px 14px rgba(15,23,42,.05);
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme=light]) {
     color-scheme: dark;
     --page:#000000; --surface:#0f0f13; --ink:#f1f5f9; --ink2:#94a3b8;
     --grid:#23232c; --axis:#3a3a47; --series:#338ced; --series2:#e76624; --button:#0a6fb0; --accent:#5ac8fa;
     --track:#142c3d; --good:#4ade80; --bad:#ff6b7a; --shadow:none;
   }
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --page:#000000; --surface:#0f0f13; --ink:#f1f5f9; --ink2:#94a3b8;
+  --grid:#23232c; --axis:#3a3a47; --series:#338ced; --series2:#e76624; --button:#0a6fb0; --accent:#5ac8fa;
+  --track:#142c3d; --good:#4ade80; --bad:#ff6b7a; --shadow:none;
 }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
@@ -36,6 +43,7 @@ button.danger { color:var(--bad); }
 button:disabled { opacity:.6; cursor:default; }
 :focus-visible { outline:2px solid var(--series); outline-offset:2px; }
 .card { background:var(--surface); border:1px solid var(--grid); border-radius:12px; padding:20px; margin-bottom:16px; min-width:0; box-shadow:var(--shadow); }
+.so-icone { display:grid; place-items:center; width:44px; padding:0; flex:none; }
 .muted { color:var(--ink2); font-size:14px; }
 .demo { border:1px solid var(--axis); border-radius:8px; padding:10px 14px; margin-bottom:16px; font-size:14px; }
 .hero { font-size:56px; font-weight:650; line-height:1.1; }
@@ -124,6 +132,7 @@ textarea { min-height:140px; resize:vertical; }
 #login { max-width:360px; margin:12vh auto; }
 #login button { width:100%; }
 @media (max-width:760px) {
+  header { gap:8px; } header h1 { font-size:19px; } header button:not(.so-icone) { padding:8px 10px; font-size:14px; }
   .tabs { gap:0; } .tabs button { flex:1 1 auto; justify-content:center; padding:8px 4px; font-size:13px; } .tabs .ico { display:none; }
   .topo { grid-template-columns:1fr; gap:0; }
   .tiles { grid-template-columns:1fr 1fr; gap:10px; }
@@ -151,7 +160,7 @@ textarea { min-height:140px; resize:vertical; }
 </main>
 
 <main id="app" hidden>
-  <header><h1 id="titulo">Produção</h1><button class="main" id="nova">Nova modelo</button><button id="sair" hidden>Sair</button></header>
+  <header><h1 id="titulo">Produção</h1><button class="main" id="nova">Nova modelo</button><button id="tema" class="so-icone"></button><button id="sair" hidden>Sair</button></header>
   <div class="demo" id="demo" hidden><b>Dados de exemplo.</b> Nada do que você registrar aqui fica salvo. Os números reais aparecem depois de conectar o Supabase.</div>
   <p class="msg err" id="mGeral" role="alert" hidden></p>
 
@@ -159,7 +168,7 @@ textarea { min-height:140px; resize:vertical; }
     <span class="marca" aria-hidden="true">Dash de modelos</span><span class="grupo" aria-hidden="true">Operação</span>
     <button role="tab" id="aba-producao" aria-controls="p-producao"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V4M19 20v-9"/></svg>Produção</button>
     <button role="tab" id="aba-modelos" aria-controls="p-modelos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M18 14a7 7 0 0 1 4 7"/></svg>Modelos</button>
-    <button role="tab" id="aba-classes" aria-controls="p-classes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V3h9l9 9-9 9zM8 8h.01"/></svg>Classificações</button>
+    <button role="tab" id="aba-classes" aria-controls="p-classes"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V3h9l9 9-9 9zM8 8h.01"/></svg>Categorias</button>
     <span class="grupo" id="gAnalise" aria-hidden="true">Análise</span>
     <button role="tab" id="aba-vendas" aria-controls="p-vendas" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Vendas</button>
   </div>
@@ -181,7 +190,7 @@ textarea { min-height:140px; resize:vertical; }
     <span id="datas"><label>De<input type="date" id="de"></label><label>Até<input type="date" id="ate"></label></span>
   </div>
 
-  <div class="chips" id="fTags" role="group" aria-label="Filtrar por classificação"></div>
+  <div class="chips" id="fTags" role="group" aria-label="Filtrar por categoria"></div>
 
   <div role="tabpanel" id="p-producao" aria-labelledby="aba-producao">
     <div class="topo">
@@ -211,7 +220,7 @@ textarea { min-height:140px; resize:vertical; }
 
   <div role="tabpanel" id="p-classes" aria-labelledby="aba-classes" hidden>
     <section class="card">
-      <div class="linha"><h2>Desempenho por classificação</h2><button id="novaClasse">Nova classificação</button></div>
+      <div class="linha"><h2>Desempenho por categoria</h2><button id="novaClasse">Nova categoria</button></div>
       <p id="cMelhor" style="margin:0 0 12px"></p>
       <div id="tabClasses"></div>
       <p class="muted" id="cNota" style="margin:14px 0 0"></p>
@@ -254,7 +263,7 @@ textarea { min-height:140px; resize:vertical; }
       <div><div id="fPrev" style="margin-bottom:10px"></div><label class="campo">Foto de perfil<input type="file" id="fFoto" accept="image/*"></label></div>
       <div>
         <label class="campo">Nome<input id="fNome" maxlength="80" required autocomplete="off"></label>
-        <fieldset><legend>Classificações</legend><div class="chips" id="fClasses" style="margin:0"></div></fieldset>
+        <fieldset><legend>Categorias</legend><div class="chips" id="fClasses" style="margin:0"></div></fieldset>
         <label class="campo">Descrição<textarea id="fDesc" maxlength="2000" placeholder="Estilo, história, personalidade, público…"></textarea></label>
         <div class="filtros" style="margin:0"><label>Data da criação<input type="date" id="fData" required></label><label>Hora<input type="time" id="fHoraC" required></label></div>
         <p class="muted" style="margin:8px 0 0">Já vem com a data e a hora de agora. Mude se ela foi criada em outro dia.</p>
@@ -436,7 +445,7 @@ function desenharTags() {
   const f = periodos[aba], caixa = $('fTags'), foco = caixa.contains(document.activeElement) ? document.activeElement.dataset.id : null;
   caixa.hidden = !['modelos','vendas'].includes(aba) || !classes.length;
   f.tags = (f.tags || []).filter(t => t === SEM_CLASSE || classes.some(c => c.id === t));
-  caixa.replaceChildren(...[...classes, {id: SEM_CLASSE, nome: 'Sem classificação'}].map(c => {
+  caixa.replaceChildren(...[...classes, {id: SEM_CLASSE, nome: 'Sem categoria'}].map(c => {
     const b = el('button', '', c.nome), ligada = f.tags.includes(c.id);
     b.dataset.id = c.id; b.setAttribute('aria-pressed', ligada);
     b.onclick = () => {
@@ -453,17 +462,17 @@ function telaClasses(de, ate) {
   const resumo = (c, lista) => lista.reduce((a, m) => { const x = dinheiro.get(m.id); if (x) { a.inv += x.inv; a.fat += x.fat; } return a; }, {c, n: lista.length, inv:0, fat:0});
   const ret = x => x.inv ? x.fat / x.inv : -1;
   const linhasC = classes.map(c => resumo(c, dados.filter(m => (m.classificacoes || []).includes(c.id)))).sort((a, b) => ret(b) - ret(a) || b.n - a.n);
-  const sem = resumo({id: SEM_CLASSE, nome: 'Sem classificação'}, dados.filter(m => !classesDe(m).length));
+  const sem = resumo({id: SEM_CLASSE, nome: 'Sem categoria'}, dados.filter(m => !classesDe(m).length));
   const melhor = linhasC.find(x => x.inv > 0), temVenda = linhasC.some(x => x.inv || x.fat);
   $('novaClasse').hidden = !admin;
   $('cMelhor').hidden = !melhor;
   if (melhor) $('cMelhor').textContent = `Melhor retorno no período: ${melhor.c.nome}, com ${reais(ret(melhor))} para cada R$ 1 investido.`;
-  $('cNota').textContent = 'Uma modelo pode ter mais de uma classificação, então ela conta em todas as que tiver.'
+  $('cNota').textContent = 'Uma modelo pode ter mais de uma categoria, então ela conta em todas as que tiver.'
     + (admin && !temVenda ? ' Os valores aparecem quando houver vendas e anúncios registrados.' : '');
   $('cNota').hidden = !classes.length;
-  if (!classes.length) return $('tabClasses').replaceChildren(el('p', 'muted', admin ? 'Nenhuma classificação ainda. Clique em "Nova classificação" para criar a primeira e depois marque em cada modelo.' : 'Nenhuma classificação ainda.'));
+  if (!classes.length) return $('tabClasses').replaceChildren(el('p', 'muted', admin ? 'Nenhuma categoria ainda. Clique em "Nova categoria" para criar a primeira e depois marque em cada modelo.' : 'Nenhuma categoria ainda.'));
   const tab = el('table'), cab = el('tr'), th = el('thead'), tb = el('tbody');
-  const colunas = [['Classificação'],['Modelos']].concat(admin ? [['Investido','extra'],['Faturado','extra'],['Resultado','extra'],['Retorno por R$ 1'],['']] : []);
+  const colunas = [['Categoria'],['Modelos']].concat(admin ? [['Investido','extra'],['Faturado','extra'],['Resultado','extra'],['Retorno por R$ 1'],['']] : []);
   for (const [n, c] of colunas) { const h = el('th', c, n); h.scope = 'col'; cab.append(h); }
   for (const x of sem.n ? [...linhasC, sem] : linhasC) {
     const tr = el('tr'), td = el('td'), b = el('button', 'quem', x.c.nome), v = x.inv || x.fat;
@@ -524,7 +533,7 @@ function telaModelos(de, ate) {
   const lista = dados.filter(m => m.dia >= de && m.dia <= ate && limpa(m.nome + ' ' + m.descricao).includes(q) && passaTags(m));
   if (o === 'antigas') lista.reverse();
   if (o === 'nome') lista.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', {numeric:true}));
-  $('mQtd').textContent = lista.length ? plural(lista.length) : dados.length ? 'Nenhuma modelo encontrada. Mude a busca, a classificação ou o período.' : 'Nenhuma modelo ainda. Clique em "Nova modelo" para começar.';
+  $('mQtd').textContent = lista.length ? plural(lista.length) : dados.length ? 'Nenhuma modelo encontrada. Mude a busca, a categoria ou o período.' : 'Nenhuma modelo ainda. Clique em "Nova modelo" para começar.';
   $('grade').replaceChildren(...lista.slice(0, limite).map(m => cartao(m)));
   $('mais').hidden = lista.length <= limite;
   carregarFotos($('grade'));
@@ -717,7 +726,7 @@ $('pApagar').onclick = async () => {
 
 function abrirClasse(c) {
   classeEdit = c; $('mClasse').textContent = '';
-  $('cTit').textContent = c ? 'Editar classificação' : 'Nova classificação'; $('cNome').value = c?.nome || ''; $('cApagar').hidden = !c;
+  $('cTit').textContent = c ? 'Editar categoria' : 'Nova categoria'; $('cNome').value = c?.nome || ''; $('cApagar').hidden = !c;
   $('dClasse').showModal(); $('cNome').focus();
 }
 $('novaClasse').onclick = () => abrirClasse(null);
@@ -726,24 +735,42 @@ $('fClasse').onsubmit = async e => {
   e.preventDefault();
   const nome = $('cNome').value.trim(), c = classeEdit;
   if (!nome) { $('mClasse').textContent = 'Digite o nome.'; return; }
-  if (classes.some(x => x.id !== c?.id && limpa(x.nome) === limpa(nome))) { $('mClasse').textContent = 'Já existe uma classificação com esse nome.'; return; }
+  if (classes.some(x => x.id !== c?.id && limpa(x.nome) === limpa(nome))) { $('mClasse').textContent = 'Já existe uma categoria com esse nome.'; return; }
   $('cSalvar').disabled = true;
   try {
     if (DEMO) { if (c) classes.find(x => x.id === c.id).nome = nome; else classes.push({id: Date.now(), nome}); }
     else { const {error} = await (c ? db.from('classificacoes').update({nome}).eq('id', c.id) : db.from('classificacoes').insert({nome})); if (error) throw error; }
     $('dClasse').close(); await atualizar();
-  } catch (err) { console.error(err); $('mClasse').textContent = err.code === '23505' ? 'Já existe uma classificação com esse nome.' : 'Não salvou. Tente de novo.'; }
+  } catch (err) { console.error(err); $('mClasse').textContent = err.code === '23505' ? 'Já existe uma categoria com esse nome.' : 'Não salvou. Tente de novo.'; }
   $('cSalvar').disabled = false;
 };
 $('cApagar').onclick = async () => {
   const c = classeEdit;
-  if (!confirm(`Apagar a classificação ${c.nome}? As modelos continuam, só perdem essa marcação.`)) return;
+  if (!confirm(`Apagar a categoria ${c.nome}? As modelos continuam, só perdem essa marcação.`)) return;
   try {
     if (DEMO) classes = classes.filter(x => x.id !== c.id);
     else { const {error} = await db.from('classificacoes').delete().eq('id', c.id); if (error) throw error; }
     $('dClasse').close(); await atualizar();
   } catch (err) { console.error(err); $('mClasse').textContent = 'Não consegui apagar. Tente de novo.'; }
 };
+
+/* ---------- tema ---------- */
+const sisEscuro = matchMedia('(prefers-color-scheme: dark)');
+const escuro = () => (document.documentElement.dataset.theme || (sisEscuro.matches ? 'dark' : 'light')) === 'dark';
+function botaoTema() {
+  $('tema').innerHTML = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${escuro()
+    ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/>'
+    : '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>'}</svg>`;
+  $('tema').title = escuro() ? 'Mudar para o tema claro' : 'Mudar para o tema escuro';
+  $('tema').setAttribute('aria-label', $('tema').title);
+}
+$('tema').onclick = () => {
+  const t = document.documentElement.dataset.theme = escuro() ? 'light' : 'dark';
+  try { localStorage.setItem('tema', t); } catch {}
+  botaoTema();
+};
+sisEscuro.addEventListener('change', botaoTema);
+botaoTema();
 
 /* ---------- filtros e abas ---------- */
 $('per').onchange = () => { const f = periodos[aba], [a, b] = intervalo(); f.p = $('per').value; if (f.p === 'datas') { f.de = a; f.ate = b; } limite = PAGINA; desenhar(); };
@@ -758,7 +785,7 @@ function trocarAba(nova) {
     $('aba-' + a).setAttribute('aria-selected', a === aba);
     $('aba-' + a).tabIndex = a === aba ? 0 : -1;
   }
-  $('titulo').textContent = {producao:'Produção', modelos:'Modelos', classes:'Classificações', vendas:'Vendas'}[aba];
+  $('titulo').textContent = {producao:'Produção', modelos:'Modelos', classes:'Categorias', vendas:'Vendas'}[aba];
   history.replaceState(null, '', '#' + aba);
   desenhar();
 }
